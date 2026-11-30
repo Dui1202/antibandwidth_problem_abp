@@ -4,7 +4,7 @@ from abp.graph import Graph
 
 def test_profiled_sat_decisions_match_known_optimum():
     graph = Graph(4, [(0, 1), (1, 2), (2, 3)])
-    for method in ("pairwise", "order", "scl", "spor"):
+    for method in ("pairwise", "order", "scl"):
         feasible = run_sat_decision(graph, 2, method, 5, 100000)
         impossible = run_sat_decision(graph, 3, method, 5, 100000)
         assert feasible["solution_status"] == "FEASIBLE"

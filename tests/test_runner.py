@@ -1,7 +1,6 @@
 import csv
 import gzip
 import json
-import os
 from argparse import Namespace
 from pathlib import Path
 import subprocess
@@ -11,10 +10,6 @@ import pytest
 
 from abp.solving.result import Termination
 from experiments import run as runner
-
-
-# Native imports and worker startup count towards the wall budget.
-RUN_LIMIT = 15 if os.name == "nt" else 3
 
 
 @pytest.mark.parametrize("field,changed", [
@@ -38,7 +33,7 @@ def test_runner_records_all_rows_and_resumes_without_duplicates(tmp_path):
     output = tmp_path / "results"
     script = Path(__file__).resolve().parents[1] / "experiments" / "run.py"
     command = [sys.executable, str(script), "--dataset", str(dataset), "--output", str(output),
-               "--time-limit", str(RUN_LIMIT), "--max-clauses", "10000", "--sat-methods", "pairwise",
+               "--time-limit", "3", "--max-clauses", "10000", "--sat-methods", "pairwise",
                "--exact-methods", "cp_sat"]
     subprocess.run(command, check=True, capture_output=True, text=True)
     with (output / "optimization.csv").open(newline="") as stream:
@@ -101,7 +96,7 @@ def test_memory_kill_retains_verified_sat_fallback(tmp_path):
     output = tmp_path / "results"
     script = Path(__file__).resolve().parents[1] / "experiments" / "run.py"
     subprocess.run([sys.executable, str(script), "--dataset", str(dataset), "--output", str(output),
-                    "--time-limit", str(RUN_LIMIT), "--memory-mb", "1", "--sat-methods", "pairwise",
+                    "--time-limit", "3", "--memory-mb", "1", "--sat-methods", "pairwise",
                     "--exact-methods", "cp_sat", "--no-legacy-fixed"],
                    check=True, capture_output=True, text=True)
     with (output / "optimization.csv").open(newline="") as stream:
@@ -117,7 +112,7 @@ def test_interrupted_pilot_is_archived_then_retried_before_fixed_trials(tmp_path
     with gzip.open(dataset / "path.mtx.gz", "wt") as stream:
         stream.write("%%MatrixMarket matrix coordinate pattern symmetric\n4 4 3\n1 2\n2 3\n3 4\n")
     output = tmp_path / "results"
-    args = Namespace(dataset=dataset, output=output, time_limit=RUN_LIMIT, memory_mb=8192,
+    args = Namespace(dataset=dataset, output=output, time_limit=3, memory_mb=8192,
                      max_clauses=10000, sat_methods="pairwise", exact_methods="cp_sat",
                      no_legacy_fixed=True, resume=False)
     with monkeypatch.context() as patcher:
@@ -151,7 +146,7 @@ def test_resume_rejects_changed_solver_environment(tmp_path, monkeypatch):
     with gzip.open(dataset / "path.mtx.gz", "wt") as stream:
         stream.write("%%MatrixMarket matrix coordinate pattern symmetric\n4 4 3\n1 2\n2 3\n3 4\n")
     output = tmp_path / "results"
-    args = Namespace(dataset=dataset, output=output, time_limit=RUN_LIMIT, memory_mb=8192,
+    args = Namespace(dataset=dataset, output=output, time_limit=3, memory_mb=8192,
                      max_clauses=10000, sat_methods="pairwise", exact_methods="cp_sat",
                      no_legacy_fixed=True, resume=False)
     runner.benchmark(args)

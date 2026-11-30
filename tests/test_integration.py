@@ -6,7 +6,6 @@ from abp.graph import Graph
 from abp.validation import validate_solution
 from abp.encoding.order import encode_order
 from abp.encoding.pairwise import encode_pairwise
-from abp.encoding.spor import encode_spor
 from abp.encoding.staircase_scl import encode_staircase_scl
 from abp.solving.sat import solve_sat, optimize_sat
 from abp.solving.baselines import optimize_cp_sat, optimize_cp_optimizer, optimize_cplex, optimize_gurobi
@@ -20,7 +19,7 @@ CASES = [
     (Graph(4, [(0, 1), (1, 2), (2, 3)]), 2),
     (Graph(4, [(u, v) for u in range(4) for v in range(u + 1, 4)]), 1),
 ]
-ENCODERS = [encode_pairwise, encode_order, encode_staircase_scl, encode_spor]
+ENCODERS = [encode_pairwise, encode_order, encode_staircase_scl]
 BASELINES = [optimize_cp_sat, optimize_cp_optimizer, optimize_cplex, optimize_gurobi]
 
 

@@ -2,29 +2,6 @@
 
 This file is the working context for AI coding agents and human contributors. Read it before making changes to this repository. Prefer correctness, reproducibility, and evidence over feature count or speculative optimizations.
 
-### SPOR extension
-
-The report's Shared Prefix OR encoding is implemented separately as
-`abp.encoding.spor.encode_spor`. It retains assignment variables, builds one
-exact prefix-OR chain per vertex, and emits one distance clause per edge and
-label. SPOR is not an alias for Staircase SCL. It supports both existing
-assignment AMO choices and the same clause budget, decoder, and validation.
-
-Use `--sat-methods spor` (or add `spor` to a comma-separated method list) with
-`experiments/run.py`. Existing default benchmark methods remain unchanged.
-See `docs/encodings.md` for formulas, usage, counts, and test coverage.
-Historical benchmark results and publication plotting presets cover the
-original methods; no SPOR performance results are inferred from SCL data.
-
-### Native Windows benchmark support
-
-`experiments/run.py` can run directly in Windows PowerShell as well as Linux.
-Install `requirements.txt` and `requirements-cp.txt`; Windows also installs the
-pinned `psutil` dependency for process-tree working-set monitoring and cleanup.
-See `SETUP.md` for PowerShell commands. The CLI and CSV schema are unchanged.
-Use a new output directory for Windows results: historical Linux measurements
-retain their recorded environment and cannot be resumed on another platform.
-
 ## 1. Project identity and objective
 
 - **Course:** Các vấn đề hiện đại trong Khoa học máy tính (Modern Issues in Computer Science), VNU-UET, semester 1, academic year 2026–2027.

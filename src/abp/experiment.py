@@ -8,7 +8,6 @@ from pysat.solvers import Solver
 from .encoding.common import ClauseLimitError
 from .encoding.order import encode_order
 from .encoding.pairwise import encode_pairwise
-from .encoding.spor import encode_spor
 from .encoding.staircase_scl import encode_staircase_scl
 from .solving.baselines import (optimize_cp_optimizer, optimize_cp_sat,
                                optimize_cplex, optimize_gurobi)
@@ -16,8 +15,7 @@ from .validation import validate_solution
 from .solving.result import Status, Termination, bound_metrics
 
 
-SAT_ENCODERS = {"pairwise": encode_pairwise, "order": encode_order,
-                "scl": encode_staircase_scl, "spor": encode_spor}
+SAT_ENCODERS = {"pairwise": encode_pairwise, "order": encode_order, "scl": encode_staircase_scl}
 EXACT_SOLVERS = {"cp_sat": optimize_cp_sat, "cp_optimizer": optimize_cp_optimizer,
                  "cplex": optimize_cplex, "gurobi": optimize_gurobi}
 
@@ -35,8 +33,6 @@ def _minimum_clause_count(graph, threshold, method, assignment_amo):
                   else 2 * n * (3 * n - 3))
     if method == "pairwise":
         assignment += len(graph.edges) * (n * (2 * threshold - 1) - threshold * (threshold - 1))
-    elif method == "spor":
-        assignment += 3 * n * (n - 1) + len(graph.edges) * n
     return assignment
 
 

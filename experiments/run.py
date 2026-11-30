@@ -23,10 +23,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from abp.dataset import load_matrix_market
 from abp.graph import Graph
-from abp.files import replace_file
-from abp.processes import (check_monitoring_support, kill_process_tree,
-                           monitoring_environment, peak_self_memory_mib,
-                           physical_memory_kb, process_options, rss_kb as _rss_kb)
 from abp.checkpoint import read_checkpoint, write_checkpoint
 from abp.experiment import (SAT_ENCODERS, EXACT_SOLVERS,
                             recover_optimization, run_exact_optimization, run_sat_decision,
@@ -46,7 +42,6 @@ FIELDS = ["instance", "n_vertices", "n_edges", "workload", "method", "assignment
           "encode_seconds", "solve_seconds", "total_seconds", "timeout_seconds",
           "peak_memory_mb", "hardware", "commit_sha", "trial_count", "error"]
 VERSIONS = {"pairwise": "python-sat", "order": "python-sat", "scl": "python-sat",
-            "spor": "python-sat",
             "cp_sat": "ortools", "cp_optimizer": "docplex", "cplex": "docplex",
             "gurobi": "gurobipy"}
 
@@ -101,10 +96,15 @@ def environment_fingerprint(sat_methods, exact_methods):
         if method in exact_methods:
             result = EXACT_SOLVERS[method](probe_graph, timeout_seconds=5)
             usable[method] = result.status == Status.OPTIMAL
+    try:
+        memory_kb = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemTotal:"))
+    except (OSError, StopIteration, ValueError):
+        memory_kb = None
     return {"python": sys.version, "hardware": hardware_description(),
-            "logical_cpus": os.cpu_count(), "physical_memory_kb": physical_memory_kb(),
+            "logical_cpus": os.cpu_count(), "physical_memory_kb": memory_kb,
             "versions": {method: dependency_version(method) for method in methods},
-            "native": native, "usable": usable, **monitoring_environment()}
+            "native": native, "usable": usable}
 
 
 def check_environment(recorded, current):
@@ -151,7 +151,7 @@ def atomic_text(path, content):
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        replace_file(name, path)
+        os.replace(name, path)
     finally:
         if name and os.path.exists(name):
             os.unlink(name)
@@ -195,11 +195,31 @@ def project_records(output, records):
     atomic_text(output / "solutions.jsonl", "".join(json.dumps(s) + "\n" for s in solutions))
 
 
+def _rss_kb(pid):
+    """Current resident memory of a worker and its native solver children."""
+    seen = set()
+    def visit(child):
+        if child in seen:
+            return 0
+        seen.add(child)
+        total = 0
+        try:
+            status = Path(f"/proc/{child}/status").read_text()
+            match = re.search(r"^VmRSS:\s+(\d+) kB", status, re.MULTILINE)
+            total += int(match.group(1)) if match else 0
+            children = Path(f"/proc/{child}/task/{child}/children").read_text().split()
+            total += sum(visit(int(p)) for p in children)
+        except (OSError, ValueError):
+            pass
+        return total
+    return visit(pid)
+
+
 def run_worker(payload, memory_mb, graph):
     started = monotonic()
     process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "worker"],
                                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, **process_options())
+                               stderr=subprocess.PIPE, text=True, start_new_session=True)
     sent = False
     peak_kb = 0
     forced = None
@@ -217,18 +237,27 @@ def run_worker(payload, memory_mb, graph):
                 elif monotonic() - started > payload["wall_seconds"]:
                     forced = "TIMEOUT"
                 if forced:
-                    kill_process_tree(process)
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                     stdout, stderr = process.communicate()
                     break
     except KeyboardInterrupt:
         if process.poll() is None:
-            kill_process_tree(process)
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             process.wait()
         return recover_worker(payload, graph, Termination.INTERRUPTED,
                               monotonic() - started, peak_kb / 1024)
     except BaseException:
         if process.poll() is None:
-            kill_process_tree(process)
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             process.wait()
         raise
     peak_kb = max(peak_kb, _rss_kb(process.pid))
@@ -271,6 +300,7 @@ def recover_worker(payload, graph, reason, elapsed, peak, error=None):
 
 
 def worker():
+    import resource
     payload = json.load(sys.stdin)
     graph = load_matrix_market(ROOT / payload["file"]).graph
     method = payload["method"]
@@ -288,7 +318,7 @@ def worker():
         summary = run_exact_optimization(graph, method, payload["timeout_seconds"], checkpoint)
         trials = []
     print(json.dumps({"summary": summary, "trials": trials,
-                      "peak_memory_mb": peak_self_memory_mib()}))
+                      "peak_memory_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024}))
 
 
 def method_row(instance, workload, method, assignment_amo, timeout, result, peak_memory,
@@ -305,7 +335,8 @@ def method_row(instance, workload, method, assignment_amo, timeout, result, peak
 
 
 def benchmark(args):
-    check_monitoring_support()
+    if not Path("/proc/self/status").exists():
+        raise RuntimeError("the benchmark memory watchdog requires Linux /proc")
     if args.time_limit <= 0 or args.memory_mb <= 0 or args.max_clauses <= 0:
         raise ValueError("all resource limits must be positive")
     sat_methods = args.sat_methods.split(",")
@@ -475,8 +506,7 @@ def main():
     parser.add_argument("--time-limit", type=float, default=600)
     parser.add_argument("--memory-mb", type=int, default=8192)
     parser.add_argument("--max-clauses", type=int, default=30_000_000)
-    parser.add_argument("--sat-methods", default="pairwise,order,scl",
-                        help="Comma-separated SAT methods: pairwise, order, scl, spor")
+    parser.add_argument("--sat-methods", default="pairwise,order,scl")
     parser.add_argument("--exact-methods", default="cp_sat,cp_optimizer,cplex,gurobi")
     parser.add_argument("--no-legacy-fixed", action="store_true")
     parser.add_argument("--resume", action="store_true")

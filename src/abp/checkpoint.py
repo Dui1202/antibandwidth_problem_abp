@@ -7,7 +7,6 @@ from pathlib import Path
 import tempfile
 
 from .validation import validate_solution
-from .files import replace_file
 
 CHECKPOINT_VERSION = 1
 
@@ -29,15 +28,12 @@ def write_checkpoint(path: Path, identity: dict, state: dict) -> None:
             stream.write(_canonical(document))
             stream.flush()
             os.fsync(stream.fileno())
-        replace_file(name, path)
-        # Windows cannot open directories with os.open. The temporary file
-        # is already flushed/fsynced and os.replace remains atomic there.
-        if os.name != "nt":
-            fd = os.open(path.parent, os.O_RDONLY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+        os.replace(name, path)
+        fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
     finally:
         if name and os.path.exists(name):
             os.unlink(name)

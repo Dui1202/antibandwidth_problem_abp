@@ -3,7 +3,6 @@
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,13 +27,7 @@ def run_stage(command, monitor=None):
                     print(format_instance_line(*details), flush=True)
     except BaseException:
         if process.poll() is None:
-            if os.name == "nt":
-                # The benchmark can have solver grandchildren on Windows.
-                sys.path.insert(0, str(ROOT / "src"))
-                from abp.processes import kill_process_tree
-                kill_process_tree(process)
-            else:
-                process.terminate()
+            process.terminate()
             process.wait()
         raise
     if monitor:

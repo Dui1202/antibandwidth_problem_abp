@@ -1,11 +1,11 @@
 # SAT decision encodings
 
-All four encoders answer whether `AB(G) >= t` for `1 <= t < n`.
-The pairwise, staircase, and SPOR encoders use primary variable `x[v,l]`, which has
+All three encoders answer whether `AB(G) >= t` for `1 <= t < n`.
+The pairwise and staircase encoders use primary variable `x[v,l]`, which has
 DIMACS ID `v*n + l` and means vertex `v` receives label `l`.
 They add explicit pairwise exactly-one constraints for every vertex
 and label, including isolated vertices. Auxiliary IDs start at `n*n + 1`.
-For the benchmark, `assignment_amo="sequential"` is available on all four
+For the benchmark, `assignment_amo="sequential"` is available on all three
 encoders. It uses shared sequential-counter AMO construction for assignment
 constraints. The default remains `"pairwise"` for the original reference
 formulation; fixed-threshold results record both choices separately.
@@ -48,74 +48,3 @@ Use each result's `decode(model)` to obtain `vertex -> label`, then
 `validate_solution(graph, labeling, t)` to independently check the solution.
 An UNSAT result at one threshold is only a decision result, not an optimum
 certificate on its own.
-
-## Shared Prefix OR (SPOR)
-
-`encode_spor(graph, threshold, *, assignment_amo="pairwise", max_clauses=None)`
-implements the report's SPOR formulation, independently of Staircase SCL.
-For each vertex `v`, it defines `P[v,j] = OR(x[v,1], ..., x[v,j])`.
-`P[v,1]` aliases the first assignment variable, and `P[v,0]` is false.
-For each `j=2..n`, three clauses encode the full equivalence:
-
-```text
-!P[v,j-1] OR P[v,j]
-!x[v,j]   OR P[v,j]
-!P[v,j]   OR P[v,j-1] OR x[v,j]
-```
-
-For each canonical edge `(u,v)` and candidate label `a`, let
-`left=max(1,a-t+1)` and `right=min(n,a+t-1)`. Add
-
-```text
-!x[u,a] OR !P[v,right] OR P[v,left-1]
-```
-
-The third literal is omitted when `left=1`; no DIMACS literal `0` is emitted.
-Exactly-one assignment makes forbidden-interval membership equivalent to
-`P[v,right] AND NOT P[v,left-1]`. Both directions of the prefix equivalence
-are necessary: unconstrained prefix bits could otherwise admit invalid labels.
-One orientation per edge is sufficient because every label of `u` is checked.
-
-Prefixes are constructed for **all vertices, including isolated vertices**, so
-the size agrees with the report. With `n` vertices and `m` edges, the encoding
-has `n^2` primary variables, `n(n-1)` prefix auxiliaries, `3n(n-1)` prefix clauses,
-and exactly `mn` distance clauses before any solver preprocessing. Prefix
-auxiliaries are shared across edges and independent of `t` and `m`.
-
-With default pairwise assignment AMO, the total clause count is
-`2n + n^2(n-1) + 3n(n-1) + mn`, and there are no other auxiliary variables.
-With sequential assignment AMO, add `2n(n-1)` assignment auxiliaries; the total
-clause count is `2n(3n-3) + 3n(n-1) + mn`. These counts describe this implementation,
-which keeps the final prefix register and emits all `mn` distance clauses.
-
-### Usage
-
-```python
-from abp.encoding.spor import encode_spor
-from abp.graph import Graph
-from abp.solving.sat import solve_sat
-from abp.validation import validate_solution
-
-graph = Graph(4, [(0, 1), (1, 2), (2, 3)])
-decision = solve_sat(graph, 2, encode_spor, timeout_seconds=5)
-assert validate_solution(graph, decision.labeling, 2) == 2
-```
-
-The measured experiment API also accepts `method="spor"` through
-`run_sat_decision` and `run_sat_optimization`. For example:
-
-```bash
-python experiments/run.py --sat-methods spor --exact-methods cp_sat --output results/spor_benchmark
-```
-
-Use a new result directory: adding a method to an old run is not a compatible
-resume configuration. The command is opt-in; the default three-method benchmark
-and historical results are unchanged. The legacy publication figures still use
-their original method presets, so SPOR CSV rows need a corresponding plotting
-extension before claiming a publication comparison.
-
-Tests compare all nonempty simple graphs through four vertices against a
-permutation oracle, cover six-vertex boundary families, fix individual labelings
-under both assignment AMO choices, verify exact prefix semantics (including
-isolated vertices), and check counts, clause limits, decoding, solver metadata,
-and optimality certification. Correctness checks are not performance evidence.
