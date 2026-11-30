@@ -6,6 +6,7 @@ from pysat.solvers import Solver
 from abp.graph import Graph
 from abp.validation import validate_solution
 from abp.encoding.pairwise import encode_pairwise
+from abp.encoding.spor import encode_spor
 from abp.encoding.order import encode_order
 from abp.encoding.staircase_scl import encode_staircase_scl, add_grouped_scamo
 from abp.encoding.common import Builder
@@ -27,7 +28,7 @@ def test_all_small_graphs_against_permutation_oracle(n):
                 all(abs(p[u] - p[v]) >= threshold for u, v in edges)
                 for p in permutations(range(1, n + 1))
             )
-            for encode in (encode_pairwise, encode_order, encode_staircase_scl):
+            for encode in (encode_pairwise, encode_order, encode_staircase_scl, encode_spor):
                 assert satisfiable(encode(graph, threshold)) == expected, (encode.__name__, graph, threshold)
 
 
@@ -53,7 +54,7 @@ def test_graph_rejects_invalid_edges_and_normalizes_duplicates():
             Graph(3, edges)
 
 
-@pytest.mark.parametrize("encode", [encode_pairwise, encode_order, encode_staircase_scl])
+@pytest.mark.parametrize("encode", [encode_pairwise, encode_order, encode_staircase_scl, encode_spor])
 def test_decoded_model_is_independently_validated(encode):
     graph = Graph(4, [(0, 1), (1, 2)])
     encoding = encode(graph, 2)
@@ -98,6 +99,7 @@ def test_six_vertex_boundary_cases(edges):
         assert satisfiable(encode_pairwise(graph, threshold)) == expected
         assert satisfiable(encode_order(graph, threshold)) == expected
         assert satisfiable(encode_staircase_scl(graph, threshold)) == expected
+        assert satisfiable(encode_spor(graph, threshold)) == expected
 
 
 def test_order_variable_mapping_and_model_contract():
@@ -128,7 +130,7 @@ def test_order_encoding_accepts_exactly_valid_fixed_labelings():
                 assert solver.solve(assumptions=assumptions) == expected
 
 
-@pytest.mark.parametrize("encode", [encode_pairwise, encode_order, encode_staircase_scl])
+@pytest.mark.parametrize("encode", [encode_pairwise, encode_order, encode_staircase_scl, encode_spor])
 def test_compact_assignment_option_preserves_decision_semantics(encode):
     for n in range(2, 5):
         possible_edges = list(combinations(range(n), 2))

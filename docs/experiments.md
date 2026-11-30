@@ -7,6 +7,16 @@ sequential assignment AMO in all three methods. Fixed-threshold trials also
 measure each original pairwise-assignment version where resources allow.
 Instances run in ascending vertex count, with name as the tie breaker.
 
+The report's separate SPOR implementation can be selected with
+`--sat-methods spor` or `--sat-methods pairwise,order,scl,spor`.
+The default remains the original three methods. Use a new output directory
+for SPOR comparisons; saved historical measurements are not SPOR results.
+SPOR supports both fixed-threshold assignment AMO choices and the same
+optimization search, clause cap, validation, and solver-version metadata.
+Publication plotting presets currently cover only the original methods;
+extend those presets before plotting a SPOR comparison. See
+`docs/encodings.md` for the encoding and an example command.
+
 ## Input conversion
 
 Only square Matrix Market coordinate matrices with `pattern`, `real`, or
@@ -119,7 +129,25 @@ completed repetitions support a box plot; limited runs are shown separately.
 Fewer solver conflicts, decisions, or propagations do not necessarily imply a
 shorter runtime.
 
-The benchmark runner requires Linux `/proc` for process-tree memory tracking.
+The benchmark runner supports Linux and native Windows. Linux retains `/proc`
+process-tree RSS sampling and the worker's `resource` high-water RSS. Windows
+uses `psutil` to sample working sets for the worker and its descendants,
+incorporates the worker's peak working set, and terminates the controlled
+process tree on timeout, memory limit, or interruption. All reported values
+in `peak_memory_mb` remain MiB. Sampling can miss short-lived peaks, and shared
+pages can be counted in more than one process. These are sampled resident-memory
+limits, not hard address-space or committed-memory limits.
+
+Windows fingerprints additionally record the memory-monitor backend and psutil
+version. Physical memory is queried through psutil on Windows. Checkpoints keep
+file flush/fsync and atomic replacement; directory fsync is Linux-only because
+Windows cannot open a directory with `os.open`. Atomic replacements retry
+transient Windows sharing violations for a bounded period. The supplemental
+worker uses the same platform-specific process monitoring and termination.
+
+Start a new output directory when switching operating systems. Timing and
+memory results collected on Windows are not interchangeable with the saved
+Linux measurements, even when solver settings are otherwise the same.
 
 The `main.py` and `run_with_figures.py` benchmark time limit is set in
 `config/limits.py`: 600 seconds (10 minutes) per method and instance for each

@@ -15,7 +15,8 @@ def cp_optimizer_executable() -> Path:
         if Path(override).is_file() and os.access(override, os.X_OK):
             return Path(override).resolve()
         raise FileNotFoundError("ABP_CP_OPTIMIZER does not name an executable file")
-    candidates = [Path(sys.executable).parent / "cpoptimizer", shutil.which("cpoptimizer")]
+    executable = "cpoptimizer.exe" if os.name == "nt" else "cpoptimizer"
+    candidates = [Path(sys.executable).parent / executable, shutil.which(executable)]
     for candidate in candidates:
         if candidate and Path(candidate).is_file() and os.access(candidate, os.X_OK):
             return Path(candidate).resolve()

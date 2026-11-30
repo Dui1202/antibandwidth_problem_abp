@@ -20,6 +20,7 @@ from abp.dataset import load_matrix_market
 from abp.encoding.common import ClauseLimitError
 from abp.experiment import SAT_ENCODERS, EXACT_SOLVERS, run_sat_optimization, run_exact_optimization
 from abp.validation import validate_solution
+from abp.processes import kill_process_tree, process_options
 from experiments.run import _rss_kb, atomic_text, dependency_version, source_tree_hash
 from pysat.solvers import Solver
 
@@ -118,7 +119,7 @@ def invoke(payload, memory_mb):
     started = monotonic()
     process = subprocess.Popen([sys.executable, "-m", "visualization.supplement", "worker"],
                                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, start_new_session=True)
+                               stderr=subprocess.PIPE, text=True, **process_options())
     sent = False
     forced = None
     try:
@@ -134,18 +135,12 @@ def invoke(payload, memory_mb):
                 elif monotonic() - started > payload["time_limit"]:
                     forced = "TIME_LIMIT"
                 if forced:
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    kill_process_tree(process)
                     stdout, stderr = process.communicate()
                     break
     except BaseException:
         if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            kill_process_tree(process)
             process.wait()
         raise
     elapsed = monotonic() - started

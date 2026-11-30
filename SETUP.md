@@ -4,7 +4,27 @@ This repository contains the project instructions, three SAT decision encodings,
 
 The package starts under `src/abp/`. Add encoders under `src/abp/encoding/`, solving routines under `src/abp/solving/`, and tests under `tests/`. The `data/`, `experiments/`, `results/`, `report/`, and `slides/` directories are reserved for the corresponding research artifacts. Empty directories use `.gitkeep` so Git can track the layout.
 
-Use Python 3.11 or newer. On Linux or macOS:
+Use Python 3.11 or newer. The benchmark's resource monitor supports Linux and
+Windows; macOS is not currently supported by that runner.
+
+On Windows PowerShell:
+
+```powershell
+cd "D:\Uni\Modern Problem in CS\Anti-bandwidth Problem\antibandwidth_problem_abp"
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-cp.txt
+.\.venv\Scripts\python.exe experiments/run.py --sat-methods spor --exact-methods cp_sat --time-limit 600 --memory-mb 8192 --max-clauses 30000000 --output results/spor_windows_01
+```
+
+No PowerShell activation-policy change is needed when invoking the venv's
+Python explicitly. `requirements.txt` installs psutil on Windows. CP-SAT is
+required by the runner for pilot thresholds; the other exact backends remain
+optional. The example runs SPOR optimization and fixed-threshold checks with
+both assignment AMO choices. Use a new output directory for a new configuration.
+Install `requirements-plot.txt` separately for figure generation. The legacy
+publication presets do not yet include SPOR rows.
+
+On Linux:
 
 ```bash
 python3 -m venv .venv
